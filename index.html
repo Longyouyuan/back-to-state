@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Back to State: Explicit Physical State World Models for Continuous Control</title>
+  <meta name="description" content="State TD-MPC predicts physical states during planning. Explore zero-shot transfer and deployment-time constraints in the DeepMind Control Suite. ICLR 2027.">
+  <meta name="author" content="Youyuan Long, Gökhan Solak, Heng Zhang, Arash Ajoudani">
+  <meta property="og:title" content="Back to State: Explicit Physical State World Models for Continuous Control">
+  <meta property="og:description" content="State TD-MPC for continuous control, zero-shot task transfer and deployment-time constraints.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://longyouyuan.github.io/back-to-state/">
+  <meta property="og:image" content="https://longyouyuan.github.io/back-to-state/figures/preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="figures/favicon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="corridor-paths.js"></script>
+  <script defer src="project.js"></script>
+</head>
+<body id="top">
+  <header class="paper-header">
+    <h1>Back to State: Explicit Physical State<br class="title-break"> World Models for Continuous Control</h1>
+    <p class="venue">International Conference on Learning Representations (ICLR) 2027</p>
+    <p class="authors">
+      <span><a href="https://www.iit.it/people-details/-/people/youyuan-long">Youyuan Long</a><sup>1</sup>,</span>
+      <span><a href="https://hri.iit.it/our-staff-details/-/people/gokhan-solak">Gökhan Solak</a><sup>1</sup>,</span>
+      <span><a href="https://alfredo-pearson.github.io/">Heng Zhang</a><sup>2</sup>,</span>
+      <span><a href="https://hri.iit.it/our-staff-details/-/people/arash-ajoudani">Arash Ajoudani</a><sup>1</sup></span>
+    </p>
+    <p class="affiliations">
+      <span><sup>1</sup>Italian Institute of Technology</span>
+      <span><sup>2</sup>Carnegie Mellon University</span>
+    </p>
+    <nav class="resources" aria-label="Publication resources">
+      <a href="paper.pdf" target="_blank" rel="noopener"><img src="fonts/pdf.svg" alt="">Paper</a>
+      <a href="https://github.com/Longyouyuan/S-TD-MPC" target="_blank" rel="noopener"><img src="fonts/code.svg" alt="">Code</a>
+      <a href="#overview" id="watch"><img src="fonts/play.svg" alt="">Video</a>
+      <a href="#bibtex"><img src="fonts/cite.svg" alt="">BibTeX</a>
+    </nav>
+  </header>
+
+  <main>
+    <div id="overview">
+      <video src="overview.mp4" poster="figures/overview.jpg" controls playsinline preload="metadata" aria-label="Back to State overview"></video>
+      <button id="play-overview" hidden aria-label="Play overview video, 1 minute 45 seconds">
+        <span><i class="triangle"></i> Play video <small>1:45</small></span>
+      </button>
+    </div>
+
+    <section class="prose" id="abstract">
+      <h2>Abstract</h2>
+      <p>Temporal difference learning for model predictive control (TD-MPC) achieves strong continuous control performance by planning in a learned latent space. When a task changes, the planner may need physical quantities such as joint angles to evaluate a new objective. Recovering these quantities from a latent trajectory can introduce prediction errors that degrade control.</p>
+      <p>We introduce <strong>State TD-MPC (S-TD-MPC)</strong>, a world model that directly propagates the normalized physical state and recomputes learned features at each imagined step. We align value learning with planning through MPC-based Bellman targets and selectively refresh stale targets using bounds on the Bellman target error. Across seven challenging control tasks, S-TD-MPC achieves the highest average return. Its explicit predictions also let us switch rewards across tasks with shared dynamics, introduce constraints at deployment, and evaluate known rewards during training.</p>
+    </section>
+
+    <section id="method" class="prose">
+      <h2>State TD-MPC</h2>
+      <div class="method">
+        <div>
+          <p>At each step of an imagined trajectory, the dynamics model predicts a change in the physical state. Adding this change to the current state gives the starting point for the next step.</p>
+          <p>An encoder computes features from each predicted state. The dynamics, reward, policy and value networks use both the state and its features. This keeps quantities such as joint angles and torso velocities available throughout the rollout, while the learned latent features provide additional nonlinear representation capacity.</p>
+        </div>
+        <figure>
+          <a class="enlarge" title="Enlarge figure" href="figures/model.png"><img loading="lazy" src="figures/model.png" width="1050" height="942" alt="The blue path propagates physical states, with an encoder recomputing features at each step."></a>
+          <figcaption>The blue path carries the physical state.</figcaption>
+        </figure>
+      </div>
+      <p>During training, the critic bootstraps from actions selected by MPC, while the policy learns the planner’s action distribution. As the model changes, saved planner targets become stale. The <a href="paper.pdf#page=5" target="_blank">reanalysis procedure</a> prioritizes updates according to the age of each target and the critic’s local sensitivity to the action.</p>
+    </section>
+
+    <section id="benchmarks">
+      <div class="prose">
+        <h2>Continuous Control Results</h2>
+        <p>We evaluate S-TD-MPC on seven high-dimensional Dog and Humanoid tasks from the DeepMind Control Suite. After four million environment steps, S-TD-MPC achieves an average return of <strong>886.9</strong> and the highest mean return on six of the seven tasks. BMPC performs best on Humanoid-Walk.</p>
+      </div>
+      <figure class="wide benchmark">
+        <a class="enlarge" title="Enlarge figure" href="figures/f2.png"><img loading="lazy" width="1628" height="817" src="figures/f2.png" alt="Learning curves for Humanoid Stand, Walk and Run, Dog Stand, Walk, Trot and Run, and the seven-task average."></a>
+        <figcaption>Return over training. Lines show means across three seeds and shading shows one standard deviation.</figcaption>
+      </figure>
+      <details class="prose numbers">
+        <summary><span class="expand">Show final returns by task</span><span class="collapse">Hide final returns by task</span></summary>
+        <div class="scrollable" tabindex="0" role="region" aria-label="Final returns by task">
+          <img loading="lazy" src="figures/table1.svg" width="766" height="137" alt="Table 1 of the paper, with the final returns of TD-MPC2, BMPC, BOOM, MRS.Q and S-TD-MPC on seven tasks. S-TD-MPC is best on six tasks and has the highest average, 886.9 ± 7.2.">
+        </div>
+        <p class="note">H and D stand for Humanoid and Dog. Bold marks the best result and light shading the second best. Each seed’s score averages its final three evaluations, and entries show mean ± standard deviation over three seeds. <a href="paper.pdf#page=8" target="_blank">Table 1</a></p>
+      </details>
+    </section>
+
+    <section id="transfer">
+      <div class="prose">
+        <h2>Zero-Shot Task Transfer</h2>
+        <p>The four Dog tasks share the same dynamics. We freeze the model trained on a source task and plan with the analytic reward of a target task. The source critic is tied to its original objective, so we disable the terminal value and extend the planning horizon from 3 to 15 steps.</p>
+        <p>Across all 12 transfer directions, the mean return is <strong>701.8</strong> for S-TD-MPC and <strong>533.9</strong> for the <a href="paper.pdf#page=21" target="_blank">latent-decoder baseline</a>. S-TD-MPC achieves higher returns in 10 of the 12 comparisons.</p>
+      </div>
+      <div class="wide explorer">
+        <div class="matrix">
+          <div class="tabs" role="group" aria-label="Method displayed in the table">
+            <button data-matrix="0" aria-pressed="true">S-TD-MPC</button>
+            <button data-matrix="1" aria-pressed="false">Latent decoder</button>
+          </div>
+          <table aria-label="Mean returns. Rows are source tasks and columns are targets.">
+            <thead><tr><th><span>From ↓</span> <span>To →</span></th><th>Run</th><th>Trot</th><th>Walk</th><th>Stand</th></tr></thead>
+            <tbody id="cells"></tbody>
+          </table>
+          <p class="note">Click a score to compare videos. Gray cells show the original task.</p>
+        </div>
+        <div class="comparison" id="task">
+          <div class="choice">
+            <h3 id="direction" aria-live="polite">Stand → Walk</h3>
+            <button class="link" id="flip"><span aria-hidden="true">⇄</span> Swap tasks</button>
+          </div>
+          <div class="task-clips">
+            <figure id="source-example">
+              <div class="before">Before transfer</div>
+              <video muted playsinline aria-label="S-TD-MPC on its training task"></video>
+              <figcaption>S-TD-MPC <span>Trained on <b id="source-name">Stand</b></span></figcaption>
+            </figure>
+            <div class="pair">
+              <figure><video muted playsinline aria-label="S-TD-MPC transfer"></video><figcaption>S-TD-MPC <strong id="scoreOurs"></strong></figcaption></figure>
+              <figure><video muted playsinline aria-label="Latent-decoder transfer"></video><figcaption>Latent decoder <strong id="scoreDecoder"></strong></figcaption></figure>
+            </div>
+          </div>
+          <div class="transport"></div>
+        </div>
+      </div>
+      <p class="prose note">Each score is the mean over three evaluation episodes. For example, the model trained on Run achieves 942.2 on Stand, but reversing the transfer yields just 274.1.</p>
+      <details class="prose numbers">
+        <summary><span class="expand">Show full transfer results</span><span class="collapse">Hide full transfer results</span></summary>
+        <img loading="lazy" src="figures/table6.svg" width="540" height="233" alt="Table 6 of the paper, with the returns of S-TD-MPC and the latent-decoder baseline for every source and target task. S-TD-MPC is higher in 10 of the 12 transfers.">
+        <p class="note">Baseline is the latent decoder. Gray cells show the original task, and bold marks the higher return in each transfer. Entries show mean ± standard deviation over three evaluation episodes. <a href="paper.pdf#page=23" target="_blank">Table 6</a></p>
+      </details>
+    </section>
+
+    <section id="constraints">
+      <div class="prose">
+        <h2>Deployment-Time Constraints</h2>
+        <h3>Spatial constraints</h3>
+        <p>To steer a frozen Dog-Trot model, we start from the dog’s current position in the simulator and integrate predicted torso velocities to estimate where each action sequence would take it. We then penalize trajectories that approach or cross the corridor boundary.</p>
+      </div>
+      <div class="prose comparison" id="spatial">
+        <div class="choice">
+          <div class="tabs" role="group" aria-label="Corridor shape">
+            <button data-path="sine" aria-pressed="true">Sinusoidal</button>
+            <button data-path="straight" aria-pressed="false">Straight</button>
+          </div>
+          <div class="seeds">
+            <span id="seed-label">Seed</span>
+            <div class="tabs" role="group" aria-labelledby="seed-label">
+              <button data-seed="1" aria-pressed="false">1</button>
+              <button data-seed="2" aria-pressed="true">2</button>
+              <button data-seed="3" aria-pressed="false">3</button>
+            </div>
+          </div>
+        </div>
+        <div class="conditions">
+          <div class="condition">
+            <h4>Without constraint</h4>
+            <figure data-controller="unconstrained">
+              <figcaption>S-TD-MPC</figcaption>
+              <video muted playsinline aria-label="S-TD-MPC without the corridor constraint"></video>
+              <svg class="map" viewBox="-360 -310 860 640" role="img" aria-label="Path of S-TD-MPC without the corridor constraint"></svg>
+              <div class="return"></div>
+            </figure>
+          </div>
+          <div class="condition constrained">
+            <h4>With corridor constraint</h4>
+            <figure data-controller="constrained">
+              <figcaption>S-TD-MPC</figcaption>
+              <video muted playsinline aria-label="S-TD-MPC with the corridor constraint"></video>
+              <svg class="map" viewBox="-360 -310 860 640" role="img" aria-label="Path of S-TD-MPC with the corridor constraint"></svg>
+              <div class="return"></div>
+            </figure>
+            <figure data-controller="latent_decoder">
+              <figcaption>Latent decoder</figcaption>
+              <video muted playsinline aria-label="Latent decoder with the corridor constraint"></video>
+              <svg class="map" viewBox="-360 -310 860 640" role="img" aria-label="Path of the latent decoder with the corridor constraint"></svg>
+              <div class="return"></div>
+            </figure>
+          </div>
+        </div>
+        <div class="transport"></div>
+      </div>
+      <div class="prose">
+        <p class="note legend"><span>Inside the corridor</span><span class="outside">Outside</span><span class="others">Other two seeds</span></p>
+        <p class="note">The shaded band marks the corridor. Returns measure locomotion only and exclude corridor penalties. Videos show the first three seeds, while returns are reported as mean ± standard deviation over all five seeds. <a href="paper.pdf#page=24" target="_blank">Appendix E.3.1</a></p>
+        <details id="more-paths">
+          <summary><span class="expand">Show trajectories for all five seeds</span><span class="collapse">Hide trajectories for all five seeds</span></summary>
+          <figure><a class="enlarge" title="Enlarge figure" href="figures/f11.png"><img loading="lazy" src="figures/f11.png" width="1628" height="1060" alt="Five trajectories per controller in straight and sinusoidal corridors."></a></figure>
+          <p class="note">The straight corridor has a half-width of 4 m. The sinusoidal corridor has a half-width and amplitude of 8 m and a wavelength of 50 m. The planner uses horizons of 15 and 25 steps, respectively, with the terminal critic disabled.</p>
+        </details>
+      </div>
+      <div class="prose joint-section" id="joints">
+        <h3>Joint-space constraints</h3>
+        <p>With a frozen Dog-Run model, we can also constrain the dog’s posture. While planning, we penalize predicted joint angles that stray from a target. The original running reward and terminal critic stay active.</p>
+        <div class="comparison" id="joint">
+          <div class="tabs" role="group" aria-label="Constrained joints">
+            <button data-joint="neck" aria-pressed="true">Neck</button>
+            <button data-joint="leg" aria-pressed="false">Back-left leg</button>
+          </div>
+          <div class="goal">
+            <img id="jointPose" loading="lazy" src="figures/leg-target.jpg" width="600" height="399" alt="Target pose with the back-left leg stretched out behind the dog. Hip 42°, knee 0°, ankle 22°." hidden>
+            <p id="jointGoal"></p>
+          </div>
+          <div class="conditions">
+            <div class="condition">
+              <h4>Without constraint</h4>
+              <figure data-controller="unconstrained">
+                <figcaption>S-TD-MPC</figcaption>
+                <video muted playsinline aria-label="S-TD-MPC without the joint constraint"></video>
+                <div class="return"></div>
+              </figure>
+            </div>
+            <div class="condition constrained">
+              <h4>With joint constraint</h4>
+              <figure data-controller="constrained">
+                <figcaption>S-TD-MPC</figcaption>
+                <video muted playsinline aria-label="S-TD-MPC with the joint constraint"></video>
+                <div class="return"></div>
+              </figure>
+              <figure data-controller="latent_baseline">
+                <figcaption>Latent decoder</figcaption>
+                <video muted playsinline aria-label="Latent decoder with the joint constraint"></video>
+                <div class="return"></div>
+              </figure>
+            </div>
+          </div>
+          <div class="transport"></div>
+        </div>
+        <p id="jointResult"></p>
+        <figure class="joint-plot">
+          <a class="enlarge" title="Enlarge figure" href="figures/f14.png" id="jointPlot"><img id="jointChart" loading="lazy" src="figures/f14.png" width="1628" height="558" alt="Neck joint deviations and angles with and without constraints."></a>
+          <figcaption id="jointCaption"></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="rewards" class="prose">
+      <h2>Learning with Analytic Rewards</h2>
+      <p>When the task reward is known, we can evaluate it directly on predicted states during training and omit the reward network. In our <a href="paper.pdf#page=28" target="_blank">analytic reward experiments</a>, training time falls from 19.9 to 17.7 hours on Dog-Run and from 16.2 to 14.9 hours on Humanoid-Run, with little change in control performance.</p>
+    </section>
+
+    <section id="bibtex" class="prose">
+      <div class="citation-heading">
+        <h2>BibTeX</h2>
+        <button class="link" id="copy" aria-live="polite">Copy BibTeX</button>
+      </div>
+      <pre><code id="bib">@inproceedings{long2027back,
+  title     = {Back to State: Explicit Physical State World Models for Continuous Control},
+  author    = {Long, Youyuan and Solak, Gökhan and Zhang, Heng and Ajoudani, Arash},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2027}
+}</code></pre>
+    </section>
+  </main>
+
+  <footer class="prose">
+    <a href="mailto:youyuan.long@iit.it">Contact the authors</a>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+
+  <dialog id="lightbox" aria-label="Enlarged paper figure">
+    <form method="dialog"><a id="fullsize" target="_blank" rel="noopener">Full resolution ↗</a><button aria-label="Close figure">×</button></form>
+    <img alt="">
+  </dialog>
+</body>
+</html>
